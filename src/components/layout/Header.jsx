@@ -27,6 +27,8 @@ const Header = () => {
                         <Link to="/upload" className="text-gray-700 hover:text-orange-600">Subir archivo</Link>
                         <Link to="/checkout" className="text-gray-700 hover:text-orange-600">checkout</Link>
                         <Link to="/dashboard" className="text-gray-700 hover:text-orange-600">Dashboard</Link>
+                        <Link to="/dashboard/finance" className="text-gray-700 hover:text-orange-600">DASH2</Link>
+
                     </div>
 
                     {/* Mobile menu button */}
@@ -83,3 +85,4 @@ const Header = () => {
 }
 
 export default Header;
+

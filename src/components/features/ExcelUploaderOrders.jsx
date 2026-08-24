@@ -149,11 +149,7 @@ const ExcelUploader = () => {
                        cursor-pointer
                        transition
    
-                       ${dragActive
-                        ?
-                        "border-blue-500 bg-blue-50"
-                        :
-                        "border-gray-400 bg-gray-50"
+                       ${dragActive ? "border-blue-500 bg-blue-50" : "border-gray-400 bg-gray-50"
                     }
    
                    `}

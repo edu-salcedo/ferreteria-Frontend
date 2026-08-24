@@ -91,7 +91,7 @@ const SalesDashboard = () => {
                                 <Tooltip formatter={(value) => [formatCurrency(value)]} />
                                 <Legend />
                                 <Line type="monotone" dataKey="profit" stroke="#10B981" strokeWidth={3} name="Ganancia" />
-                                 <Line type="monotone" dataKey="sales" stroke="#3B82F6" strokeWidth={3} name="Ventas" />
+                                <Line type="monotone" dataKey="sales" stroke="#3B82F6" strokeWidth={3} name="Ventas" />
                                 <Line type="monotone" dataKey="costs" stroke="#EF4444" strokeWidth={3} name="Costos" />
                             </LineChart>
                         </ResponsiveContainer>
