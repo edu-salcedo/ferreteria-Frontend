@@ -74,13 +74,35 @@ const CartProvider = ({ children }) => {
         );
     };
 
+    // Dentro de tu CartContext:
+
+    const loadBudgetToCart = (budgetItems) => {
+        console.log("ARTÍCULOS QUE VIENEN DE JAVA:", budgetItems);
+        const newItems = budgetItems.map(item => ({
+            variantId: item.variantId || item.variant?.id || item.productVariant?.id || item.id,
+            productId: item.productId,
+            productName: item.productName || item.product?.name, // Adaptalo según cómo te lo mande Java
+            measure: item.measure || item.variant?.measure,
+            img: item.img || item.product?.img,
+            purchasePrice: item.purchasePrice,
+            salePrice: item.unitPrice,
+            quantity: item.quantity
+        }));
+
+        setCart(newItems); // 🚀 Pisamos el carrito con la lista del presupuesto viejo
+    };
+
+    // Recuerda exportarla al final del archivo en el Value del Provider:
+    // return <CartContext.Provider value={{ cart, clearCart, loadBudgetToCart, ... }}>
+
+
     const clearCart = () => {
         setCart([]);
         toast.info("Carrito vaciado");
     };
 
     return (
-        <CartContext.Provider value={{ cart, addToCart, removeFromCart, increaseQuantity, decreaseQuantity, clearCart }}>
+        <CartContext.Provider value={{ cart, addToCart, removeFromCart, increaseQuantity, decreaseQuantity, clearCart, loadBudgetToCart }}>
             {children}
         </CartContext.Provider>
     );

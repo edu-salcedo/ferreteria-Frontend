@@ -1,130 +1,285 @@
 import { useMemo } from "react";
 
-export const useSalesAnalytics = (orders, filter) => {
-    const today = new Date();
-    const currentDate = today.toISOString().split("T")[0];
-    const currentMonth = today.getMonth();
-    const currentYear = today.getFullYear();
+export const useSalesAnalytics = (orders = [], filter) => {
 
-    // 1. FILTRADO POR FECHAS EXACTO
-    const filteredOrders = useMemo(() => {
-        if (!orders || !Array.isArray(orders)) return [];
+    return useMemo(() => {
 
-        return orders.filter((order) => {
-            if (!order || !order.createdAt) return false;
-            const date = new Date(order.createdAt);
+        if (!orders || !Array.isArray(orders) || orders.length === 0) {
+            return {
+                filteredOrders: [],
+                totalSales: 0,
+                totalCosts: 0,
+                totalProfit: 0,
+                profitMargin: 0,
+                totalOrders: 0,
+                totalProducts: 0,
+                averageSale: 0,
+                salesByDay: [],
+                topProducts: [],
+                profitableProducts: []
+            };
+        }
+
+        // ============================================================
+        // FECHAS
+        // ============================================================
+
+        const today = new Date();
+
+        const currentDateStr = today.toISOString().split("T")[0];
+
+        const currentMonth = today.getMonth();
+
+        const currentYear = today.getFullYear();
+
+        // ============================================================
+        // SEMANA
+        // ============================================================
+
+        const startOfWeek = new Date();
+
+        const day = startOfWeek.getDay();
+
+        const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
+
+        startOfWeek.setDate(diff);
+        startOfWeek.setHours(0, 0, 0, 0);
+
+        const endOfWeek = new Date(startOfWeek);
+
+        endOfWeek.setDate(startOfWeek.getDate() + 6);
+
+        endOfWeek.setHours(23, 59, 59, 999);
+
+        // ============================================================
+        // FILTRADO POR FECHA
+        // ============================================================
+
+        const filtered = orders.filter((order) => {
+
+            if (!order || !order.createdAt) {
+                return false;
+            }
 
             if (filter === "today") {
-                return (order.createdAt.split("T")[0] === currentDate);
+
+                return (order.createdAt.split("T")[0] === currentDateStr);
             }
+
+            const date = new Date(order.createdAt);
+
             if (filter === "week") {
-                const startOfWeek = new Date();
-                const day = startOfWeek.getDay();
-                const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
-                startOfWeek.setDate(diff);
-                startOfWeek.setHours(0, 0, 0, 0);
 
-                const endOfWeek = new Date(startOfWeek);
-                endOfWeek.setDate(startOfWeek.getDate() + 6);
-                endOfWeek.setHours(23, 59, 59, 999);
-
-                return date >= startOfWeek && date <= endOfWeek;
+                return (date >= startOfWeek && date <= endOfWeek);
             }
+
             if (filter === "month") {
-                return (date.getMonth() === currentMonth && date.getFullYear() === currentYear);
+
+                return (
+                    date.getMonth() === currentMonth &&
+                    date.getFullYear() === currentYear
+                );
+
             }
+
             if (filter === "year") {
+
                 return (date.getFullYear() === currentYear);
             }
-            return true; // "all" muestra todo el historial
+
+            return true;
         });
-    }, [orders, filter, currentDate, currentMonth, currentYear]);
 
-    // 2. TOTAL VENTAS GLOBAL (Usa totalAmount tal cual tu SQL)
-    const totalSales = useMemo(() => {
-        return filteredOrders.reduce((acc, order) =>
-            acc + Number(order.totalAmount || 0), 0
-        );
-    }, [filteredOrders]);
+        // ============================================================
+        // VARIABLES
+        // ============================================================
 
-    // 3. TOTAL COSTOS GLOBAL (Réplica exacta de tu consulta SUM(purchase_price * quantity))
-    const totalCosts = useMemo(() => {
-        return filteredOrders.reduce((acc, order) => {
-            const orderCost = (order.items || []).reduce((sum, item) => {
-                // Sincronizado con tu consulta de MySQL exitosa
-                const precioCosto = Number(item.purchasePrice || item.basePrice || 0);
-                const cantidad = Number(item.quantity || 0);
-                return sum + (precioCosto * cantidad);
-            }, 0);
-            return acc + orderCost;
-        }, 0);
-    }, [filteredOrders]);
+        let totalSales = 0;
+        let totalCosts = 0;
+        let totalProducts = 0;
 
-    const totalProfit = totalSales - totalCosts;
-    const profitMargin = totalSales > 0 ? (totalProfit / totalSales) * 100 : 0;
-    const totalOrders = filteredOrders.length;
+        const uniqueOrderIds = new Set();
 
-    const totalProducts = useMemo(() => {
-        return filteredOrders.reduce((acc, order) => {
-            return acc + (order.items || []).reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-        }, 0);
-    }, [filteredOrders]);
+        const groupedDays = {};
 
-    const averageSale = totalOrders > 0 ? totalSales / totalOrders : 0;
+        const productQuantities = {};
 
-    const salesByDay = useMemo(() => {
-        const grouped = {};
-        filteredOrders.forEach((order) => {
-            if (!order || !order.createdAt) return;
-            const date = order.createdAt.split("T")[0];
+        const productProfits = {};
 
-            if (!grouped[date]) {
-                grouped[date] = { sales: 0, costs: 0, profit: 0 };
+        // ============================================================
+        // PROCESAMIENTO
+        // ============================================================
+
+        for (let i = 0; i < filtered.length; i++) {
+
+            const row = filtered[i];
+
+            const orderId = row.id;
+
+            // --------------------------------------------------------
+            // VENTA TOTAL DE LA ORDEN
+            // --------------------------------------------------------
+
+            let itemSaleAmount = 0;
+
+            if (!uniqueOrderIds.has(orderId)) {
+
+                uniqueOrderIds.add(orderId);
+
+                itemSaleAmount = Number(row.totalAmount || 0);
+
+                totalSales += itemSaleAmount;
             }
-            grouped[date].sales += Number(order.totalAmount || 0);
-            (order.items || []).forEach((item) => {
-                const precioCosto = Number(item.purchasePrice || item.basePrice || 0);
-                grouped[date].costs += (precioCosto * Number(item.quantity || 0));
-            });
-            grouped[date].profit = grouped[date].sales - grouped[date].costs;
-        });
 
-        return Object.entries(grouped).map(([date, values]) => ({
-            date,
-            ...values,
-        })).sort((a, b) => a.date.localeCompare(b.date));
-    }, [filteredOrders]);
+            // --------------------------------------------------------
+            // FECHA
+            // --------------------------------------------------------
 
-    const topProducts = useMemo(() => {
-        const grouped = {};
-        filteredOrders.forEach((order) => {
-            (order.items || []).forEach((item) => {
-                const name = item.productName || "Artículo";
-                if (!grouped[name]) grouped[name] = 0;
-                grouped[name] += Number(item.quantity || 0);
-            });
-        });
-        return Object.entries(grouped).map(([name, quantity]) => ({ name, quantity }))
-            .sort((a, b) => b.quantity - a.quantity).slice(0, 5);
-    }, [filteredOrders]);
+            const dateKey = row.createdAt ? row.createdAt.split("T")[0] : "Sin fecha";
 
-    const profitableProducts = useMemo(() => {
-        const grouped = {};
-        filteredOrders.forEach((order) => {
-            (order.items || []).forEach((item) => {
-                const name = item.productName || "Artículo";
-                const v = Number(item.finalPrice || item.salePrice || 0);
-                const c = Number(item.purchasePrice || item.basePrice || 0);
-                if (!grouped[name]) grouped[name] = 0;
-                grouped[name] += (v - c) * Number(item.quantity || 0);
-            });
-        });
-        return Object.entries(grouped).map(([name, profit]) => ({ name, profit }))
-            .sort((a, b) => b.profit - a.profit).slice(0, 5);
-    }, [filteredOrders]);
+            if (!groupedDays[dateKey]) {
 
-    return {
-        filteredOrders, totalSales, totalCosts, totalProfit, profitMargin,
-        totalOrders, totalProducts, averageSale, salesByDay, topProducts, profitableProducts
-    };
+                groupedDays[dateKey] = { sales: 0, costs: 0, profit: 0 };
+            }
+
+            groupedDays[dateKey].sales += itemSaleAmount;
+
+            // ========================================================
+            // CASO 1
+            // ORDEN COMPLETA DE /order
+            // ========================================================
+
+            const orderItems =
+                row.items ||
+                row.OrderItems ||
+                row.products;
+
+            if (orderItems && Array.isArray(orderItems)) {
+
+                orderItems.forEach((item) => {
+
+                    const qty = Number(item.quantity || item.qty || 0);
+
+                    const pCosto = Number(item.purchasePrice || item.basePrice || item.costPrice || 0);
+
+                    const pVenta = Number(item.finalPrice || item.salePrice || item.price || 0);
+
+                    const itemCost = pCosto * qty;
+
+                    totalCosts += itemCost;
+
+                    totalProducts += qty;
+
+                    const name = item.productName || item.product?.name || "Artículo";
+
+                    productQuantities[name] = (productQuantities[name] || 0) + qty;
+
+                    productProfits[name] = (productProfits[name] || 0) + ((pVenta - pCosto) * qty);
+
+                    groupedDays[dateKey].costs += itemCost;
+
+                });
+
+            }
+
+            // ========================================================
+            // CASO 2
+            // FILA PLANA DE /order/analytics
+            // ========================================================
+
+            else {
+
+                const qty = (row.quantity || 0);
+
+                const pCosto = Number(row.purchasePrice || 0);
+
+                const pVenta = Number(row.finalPrice || 0);
+
+                const itemCost = pCosto * qty;
+
+                totalCosts += itemCost;
+
+                totalProducts += qty;
+
+                const name = row.productName || "Artículo";
+
+                productQuantities[name] = (productQuantities[name] || 0) + qty;
+
+                productProfits[name] = (productProfits[name] || 0) + ((pVenta - pCosto) * qty);
+
+                groupedDays[dateKey].costs += itemCost;
+            }
+
+            // --------------------------------------------------------
+            // UTILIDAD DEL DÍA
+            // --------------------------------------------------------
+
+            groupedDays[dateKey].profit = groupedDays[dateKey].sales - groupedDays[dateKey].costs;
+        }
+
+        // ============================================================
+        // TOTALES
+        // ============================================================
+
+        const totalProfit = totalSales - totalCosts;
+
+        const profitMargin = totalSales > 0 ? (totalProfit / totalSales) * 100 : 0;
+
+        const totalOrders = uniqueOrderIds.size;
+
+        const averageSale = totalOrders > 0 ? totalSales / totalOrders : 0;
+
+        // ============================================================
+        // VENTAS POR DÍA
+        // ============================================================
+
+        const salesByDay =
+            Object.entries(groupedDays)
+                .map(([date, values]) => ({
+                    date,
+                    ...values
+                }))
+                .sort((a, b) =>
+                    a.date.localeCompare(b.date)
+                );
+
+        // ============================================================
+        // PRODUCTOS MÁS VENDIDOS
+        // ============================================================
+
+        const topProducts =
+            Object.entries(productQuantities)
+                .map(([name, quantity]) => ({
+                    name,
+                    quantity
+                }))
+                .sort((a, b) => b.quantity - a.quantity)
+                .slice(0, 5);
+
+        // ============================================================
+        // PRODUCTOS MÁS RENTABLES
+        // ============================================================
+
+        const profitableProducts =
+            Object.entries(productProfits)
+                .map(([name, profit]) => ({
+                    name,
+                    profit
+                }))
+                .sort((a, b) => b.profit - a.profit)
+                .slice(0, 5);
+
+        // ============================================================
+        // RESULTADO
+        // ============================================================
+
+        return {
+
+            filteredOrders: filtered, totalSales, totalCosts, totalProfit, profitMargin, totalOrders,
+
+            totalProducts, averageSale, salesByDay, topProducts, profitableProducts
+
+        };
+
+    }, [orders, filter]);
 };

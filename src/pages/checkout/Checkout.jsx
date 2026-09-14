@@ -1,11 +1,10 @@
 import { useCart } from "../../context/CartContext";
 import { useState, useRef } from "react";
 import { useReactToPrint } from "react-to-print";
-import bodyLogo from "../../assets/img/bud.png";
+
 import { toast } from "react-toastify";
 import axios from "axios";
 import Modal from "../../components/modal/ConfirmModal";
-
 import InvoiceA4 from "../../components/invoice/InvoiceA4";
 
 const baseUrl = import.meta.env.VITE_API_URL;
@@ -20,14 +19,11 @@ const Checkout = () => {
     const [mode, setMode] = useState("budget"); // EFECTIVO | TARJETA 
     const [paymentMethod, setPaymentMethod] = useState(""); // EFECTIVO | TARJETA
     const printRef = useRef(null);
-    const [documentTypeSelected, setDocumentTypeSelected] = useState("TICKET");
+    const [documentTypeSelected, setDocumentTypeSelected] = useState("DELIVERY_NOTE");
+    const [pendingActionType, setPendingActionType] = useState("sale");
 
-    const totalAmount = cart.reduce(
-        (sum, item) => sum + item.salePrice * item.quantity,
-        0
-    );
+    const totalAmount = cart.reduce( (sum, item) => sum + item.salePrice * item.quantity, 0);
 
-    // Aplicar recargo por tarjeta solo para mostrar en factura
     const surCharge = paymentMethod === "TARJETA" ? 10 : 0; // 10% por ejemplo
     const surChargeAmount = totalAmount * (surCharge / 100);
     const totalWithAdd = totalAmount + surChargeAmount;
@@ -36,6 +32,12 @@ const Checkout = () => {
     const formattedNumber = rawNumber.toString().padStart(6, "0");
     const prefix = mode === "sale" ? "Venta" : "Presupuesto";
     const pdfFileName = `${prefix}_${formattedNumber}`;
+    // 🚀 AGREGÁ ESTA LÍNEA ARRIBA JUNTO A TUS OTROS COMPONENTES useState:
+    const [editingBudgetId, setEditingBudgetId] = useState(() => {
+        const savedId = sessionStorage.getItem("editing_budget_id");
+        return savedId ? Number(savedId) : null;
+    });
+
     const handleAction = async (type) => {
         if (cart.length === 0) {
             toast.error("El carrito está vacío");
@@ -46,71 +48,100 @@ const Checkout = () => {
             return;
         }
 
-        if (cart.length === 0) {
-            toast.error("No hay items válidos");
-            return;
-        }
+        // 🚀 NORMALIZACIÓN: Forzamos mayúsculas para evitar choques entre "budget" y "BUDGET"
+        const isBudgetType = type.toUpperCase() === "BUDGET";
+        const totalItemsCount = cart.length; // Cuenta cuántos renglones de productos hay
 
-        setMode(type); // Presupuesto o venta
+        // El presupuesto grande se guarda en BD solo si supera los 5 renglones o si ya es una edición
+        const shouldSaveBudget = isBudgetType && (totalItemsCount > 5 || editingBudgetId !== null);
+
+        setMode(isBudgetType ? "budget" : "sale");
         setLoading(true);
+
         try {
             const payload = {
                 paymentMethod,
                 discount,
                 surcharge: surCharge,
                 totalAmount: totalWithDiscount,
-                invoice: isInvoice, // Agregamos el campo isInvoice al payload
-                documentType: type === "budget" ? "NONE" : documentTypeSelected,
-                orderType: type === "budget" ? "BUDGET" : "SALE",
+                invoice: isInvoice,
+                // Protegemos el Enum mandando NONE si el estado visual del frente quedó en BUDGET
+                documentType: documentTypeSelected === "BUDGET" ? "NONE" : documentTypeSelected,
+                // Le avisamos a Spring Boot qué tipo de orden es
+                orderType: isBudgetType ? "BUDGET" : "SALE",
                 items: cart.map(item => ({
                     productId: item.productId,
                     variantId: item.variantId,
                     quantity: item.quantity
                 }))
             };
+
             let res;
             let lastOrderId = 0;
 
-            if (type === "budget") {
-
-                try {
-                    const lastRes = await axios.get(`${baseUrl}/order/last-id`);
-                    lastOrderId = Number(lastRes.data?.lastId) || 0;
-                } catch (err) {
-                    console.error("Error al leer el last-id", err);
+            if (isBudgetType) {
+                // 📋 CASO: EL VENDEDOR ELIGIÓ PRESUPUESTO
+                if (shouldSaveBudget) {
+                    // 👉 PRESUPUESTO GRANDE O EDICIÓN: Se va a guardar en la base de datos real
+                    if (editingBudgetId) {
+                        // 🔄 Si ya existía en la base de datos, lo sobreescribimos con PUT
+                        res = await axios.put(`${baseUrl}/order/${editingBudgetId}`, payload);
+                        toast.success("Presupuesto antiguo actualizado en la base de datos");
+                    } else {
+                        // 🆕 Si es una cotización grande nueva, hacemos un POST al endpoint común
+                        res = await axios.post(`${baseUrl}/order`, payload);
+                        toast.success(`Presupuesto grande guardado en la BD (${totalItemsCount} art.)`);
+                    }
+                    clearCart();
+                    sessionStorage.removeItem("editing_budget_id");
+                    setEditingBudgetId(null); // Apagamos el motor de edición
+                } else {
+                    // 👉 PRESUPUESTO RÁPIDO (<= 5 ítems): Solo preview para imprimir en papel, NO toca la BD
+                    try {
+                        const lastRes = await axios.get(`${baseUrl}/order/last-id`);
+                        lastOrderId = Number(lastRes.data?.lastId) || 0;
+                    } catch (err) {
+                        console.error("Error al leer el last-id", err);
+                    }
+                    res = await axios.post(`${baseUrl}/order/preview`, payload);
+                    toast.info(`Presupuesto rápido generado para imprimir (${totalItemsCount} art.)`);
                 }
-                // 👉 Presupuesto: calcula pero no guarda
-                res = await axios.post(`${baseUrl}/order/preview`, payload);
-                toast.success("Presupuesto generado");
-                setOrderResponse({ ...res.data, nextOrderNumber: lastOrderId + 1 });
-                console.log("total orders ", lastOrderId);
             } else {
-                console.log("Payload para venta:", payload);
-                // 👉 Venta: guarda en DB
-                res = await axios.post(`${baseUrl}/order`, payload);
-                toast.success("Compra realizada con éxito");
+                // 💰 CASO: EL VENDEDOR ELIGIÓ VENTA REAL (SIEMPRE VA A LA BD)
+                if (editingBudgetId) {
+                    // 🔄 Si venías de recuperar un presupuesto grande viejo, lo convertimos en venta pisando la fila vieja
+                    res = await axios.post(`${baseUrl}/order`, payload);
+                    toast.success("¡Presupuesto convertido en venta exitosamente!");
+                    sessionStorage.removeItem("editing_budget_id");
+                    setEditingBudgetId(null);
+                } else {
+                    // 🆕 Venta directa común de mostrador
+                    res = await axios.post(`${baseUrl}/order`, payload);
+                    toast.success("Compra realizada con éxito");
+                }
                 clearCart();
             }
-            // Guardamos la respuesta para mostrar factura/presupuesto
-            setOrderResponse({ ...res.data, nextOrderNumber: res.data?.id || (lastOrderId + 1) });
+
+            // Guardamos la respuesta del servidor (sea id de venta o número calculado) para el PDF
+            setOrderResponse({
+                ...res.data,
+                nextOrderNumber: res.data?.orderNumber || res.data?.id || (lastOrderId + 1)
+            });
+
         } catch (err) {
             console.error(err);
-
-            // Mostrar error más claro
             if (err.response) {
-                // Error del backend
                 toast.error(`Error del servidor: ${err.response.data?.message || err.response.statusText}`);
             } else if (err.request) {
-                // No hubo respuesta del backend
                 toast.error("No se pudo conectar con el servidor");
             } else {
-                // Otro error
                 toast.error("Error al procesar la acción");
             }
         } finally {
             setLoading(false);
         }
     };
+
 
     const handlePaymentMethodChange = (e) => {
         const selectedMethod = e.target.value;
@@ -183,10 +214,11 @@ const Checkout = () => {
                                         className="border p-2.5 rounded-xl w-full bg-white text-sm shadow-sm"
                                     >
                                         <option value="">Selecciona un método</option>
-                                        <option value="EFECTIVO">Efectivo</option>
                                         <option value="TARJETA">Tarjeta (10% Recargo)</option>
+                                        <option value="EFECTIVO">Efectivo</option>
                                         <option value="TRANSFERENCIA">Transferencia</option>
                                         <option value="DEBITO">Débito</option>
+                                        <option value="CREDITO">Crédito</option>
                                     </select>
                                 </div>
                             </div>
@@ -253,20 +285,36 @@ const Checkout = () => {
                             Generar Presupuesto
                         </button>
                         {/*boton generar confirmar compra */}
+                        {/* 🚀 SOLUCIÓN: Un solo botón que se adapta automáticamente al mostrador */}
                         <div className="flex items-center">
                             <button
-                                onClick={() => setShowModal(true)}
+                                onClick={() => {
+                                    // 1. Averiguamos si el usuario seleccionó presupuesto en la pantalla
+                                    const isBudgetMode = documentTypeSelected === "BUDGET";
+
+                                    // 2. Guardamos la acción en el recuerdo intermedio antes de abrir el modal
+                                    setPendingActionType(isBudgetMode ? "budget" : "sale");
+
+                                    // 3. Abrimos el cartel de confirmación
+                                    setShowModal(true);
+                                }}
                                 disabled={loading || !paymentMethod}
                                 className={`px-6 py-3 rounded-lg font-semibold text-white transition
-                                   ${loading || !paymentMethod
-                                        ? "bg-gray-400 cursor-not-allowed"
-                                        : "bg-green-500 hover:bg-green-600"
+            ${loading || !paymentMethod
+                                        ? "bg-gray-400 cursor-not-allowed" // Deshabilitado si no hay método de pago
+                                        : documentTypeSelected === "BUDGET"
+                                            ? "bg-orange-500 hover:bg-orange-600" // Naranja si es presupuesto
+                                            : "bg-green-500 hover:bg-green-600"  // Verde si es una venta real
                                     }
-                                    `}
+        `}
                             >
-                                {loading ? "Procesando..." : "Confirmar compra"}
+                                {loading
+                                    ? "Procesando..."
+                                    : documentTypeSelected === "BUDGET"
+                                        ? "Confirmar Presupuesto"
+                                        : "Confirmar Compra"
+                                }
                             </button>
-
                         </div>
 
                     </div>
@@ -317,10 +365,7 @@ const Checkout = () => {
                 confirmText="Sí, vender"
                 cancelText="Cancelar"
                 onCancel={() => setShowModal(false)}
-                onConfirm={() => {
-                    setShowModal(false);
-                    handleAction("sale");
-                }}
+                onConfirm={() => { setShowModal(false); handleAction(pendingActionType); }}
             />
         </div>
     );

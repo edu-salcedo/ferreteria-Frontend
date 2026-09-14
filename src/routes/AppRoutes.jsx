@@ -13,6 +13,7 @@ import Sales from '../pages/sales/Sales';
 import FinancialDashboard from '../pages/dashboard/FinancialDashboard';
 import ProductAnalytics from '../pages/dashboard/ProductAnalytics';
 import SalesOperations from '../pages/dashboard/SalesOperations';
+import Budgets from '../pages/budget/Budgets';
 
 const AppRoutes = () => (
 
@@ -26,9 +27,10 @@ const AppRoutes = () => (
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/dashboard" element={<SalesDashboard />} />
         <Route path="/ventas" element={<Sales />} />
-        <Route path="/dashboard/finance" element={<FinancialDashboard />} />
+        <Route path="/financialDashboard" element={<FinancialDashboard />} />
         <Route path="/dashboard/products" element={<ProductAnalytics />} />
         <Route path="/dashboard/sales" element={<SalesOperations />} />
+        <Route path="/budgets" element={<Budgets />} />
 
         {/* Ruta para manejar errores 404 (Página no encontrada) */}
         <Route path="*" element={<div className="p-10 text-center text-xl">404 - Esta página no existe en el sistema</div>} />

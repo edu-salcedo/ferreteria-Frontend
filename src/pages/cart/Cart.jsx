@@ -4,7 +4,9 @@ import { Link } from "react-router-dom";
 import { useCart } from "../../context/CartContext";
 const baseUrl = import.meta.env.VITE_API_URL;
 const Cart = () => {
+
     const { cart, removeFromCart, clearCart, increaseQuantity, decreaseQuantity } = useCart();
+    console.log("¿Qué tiene el carrito adentro de la pantalla Cart.jsx?", cart);
     // 2. Calculamos el total aplicando el 40% a cada item
     const total = cart.reduce(
         (acc, item) =>
