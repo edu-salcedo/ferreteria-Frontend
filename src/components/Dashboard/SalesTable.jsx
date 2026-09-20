@@ -44,11 +44,7 @@ const SalesTable = ({ orders, onUpdate, onDelete }) => {
             console.error("Error cargando detalle de venta:", error);
             alert("No se pudo cargar el detalle de la venta");
 
-        } finally {
-
-            setLoadingDetail(false);
-
-        }
+        } finally { setLoadingDetail(false); }
     };
 
     // ==================== TABLA============

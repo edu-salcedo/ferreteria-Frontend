@@ -26,8 +26,7 @@ const Header = () => {
                         <Link to="/productos" className="text-gray-700 hover:text-orange-600">Productos</Link>
                         <Link to="/upload" className="text-gray-700 hover:text-orange-600">Subir archivo</Link>
                         <Link to="/checkout" className="text-gray-700 hover:text-orange-600">checkout</Link>
-                        <Link to="/dashboard" className="text-gray-700 hover:text-orange-600">Dashboard</Link>
-                        <Link to="/financialDashboard" className="text-gray-700 hover:text-orange-600">DASH2</Link>
+                        <Link to="/financialDashboard" className="text-gray-700 hover:text-orange-600">Ventas</Link>
                         <Link to="/budgets" className="text-gray-700 hover:text-orange-600">presupuestos</Link>
                     </div>
 
@@ -77,7 +76,7 @@ const Header = () => {
                 {/* Enlaces */}
                 <Link to="/" onClick={() => setIsOpen(false)} className="hover:text-orange-600 transition">Inicio</Link>
                 <Link to="/productos" onClick={() => setIsOpen(false)} className="hover:text-orange-600 transition">Productos</Link>
-                <Link to="/dashboard" onClick={() => setIsOpen(false)} className="hover:text-orange-600 transition">Dashboard</Link>
+                <Link to="/financialDashboard" onClick={() => setIsOpen(false)} className="hover:text-orange-600 transition">Dashboard</Link>
                 <Link to="/checkout" onClick={() => setIsOpen(false)} className="hover:text-orange-600 transition">Checkout</Link>
             </div>
         </nav>

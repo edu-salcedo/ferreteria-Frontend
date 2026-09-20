@@ -21,8 +21,8 @@ const Checkout = () => {
     const printRef = useRef(null);
     const [documentTypeSelected, setDocumentTypeSelected] = useState("DELIVERY_NOTE");
     const [pendingActionType, setPendingActionType] = useState("sale");
-
-    const totalAmount = cart.reduce( (sum, item) => sum + item.salePrice * item.quantity, 0);
+    const [shouldSaveBudget, setShouldSaveBudget] = useState(false);
+    const totalAmount = cart.reduce((sum, item) => sum + item.salePrice * item.quantity, 0);
 
     const surCharge = paymentMethod === "TARJETA" ? 10 : 0; // 10% por ejemplo
     const surChargeAmount = totalAmount * (surCharge / 100);
@@ -32,13 +32,12 @@ const Checkout = () => {
     const formattedNumber = rawNumber.toString().padStart(6, "0");
     const prefix = mode === "sale" ? "Venta" : "Presupuesto";
     const pdfFileName = `${prefix}_${formattedNumber}`;
-    // 🚀 AGREGÁ ESTA LÍNEA ARRIBA JUNTO A TUS OTROS COMPONENTES useState:
     const [editingBudgetId, setEditingBudgetId] = useState(() => {
         const savedId = sessionStorage.getItem("editing_budget_id");
         return savedId ? Number(savedId) : null;
     });
 
-    const handleAction = async (type) => {
+    const handleAction = async (orderType) => {
         if (cart.length === 0) {
             toast.error("El carrito está vacío");
             return;
@@ -49,12 +48,8 @@ const Checkout = () => {
         }
 
         // 🚀 NORMALIZACIÓN: Forzamos mayúsculas para evitar choques entre "budget" y "BUDGET"
-        const isBudgetType = type.toUpperCase() === "BUDGET";
-        const totalItemsCount = cart.length; // Cuenta cuántos renglones de productos hay
-
-        // El presupuesto grande se guarda en BD solo si supera los 5 renglones o si ya es una edición
-        const shouldSaveBudget = isBudgetType && (totalItemsCount > 5 || editingBudgetId !== null);
-
+        const isBudgetType = orderType.toUpperCase() === "BUDGET";
+        const totalItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
         setMode(isBudgetType ? "budget" : "sale");
         setLoading(true);
 
@@ -65,9 +60,7 @@ const Checkout = () => {
                 surcharge: surCharge,
                 totalAmount: totalWithDiscount,
                 invoice: isInvoice,
-                // Protegemos el Enum mandando NONE si el estado visual del frente quedó en BUDGET
                 documentType: documentTypeSelected === "BUDGET" ? "NONE" : documentTypeSelected,
-                // Le avisamos a Spring Boot qué tipo de orden es
                 orderType: isBudgetType ? "BUDGET" : "SALE",
                 items: cart.map(item => ({
                     productId: item.productId,
@@ -80,23 +73,16 @@ const Checkout = () => {
             let lastOrderId = 0;
 
             if (isBudgetType) {
-                // 📋 CASO: EL VENDEDOR ELIGIÓ PRESUPUESTO
+
                 if (shouldSaveBudget) {
-                    // 👉 PRESUPUESTO GRANDE O EDICIÓN: Se va a guardar en la base de datos real
-                    if (editingBudgetId) {
-                        // 🔄 Si ya existía en la base de datos, lo sobreescribimos con PUT
-                        res = await axios.put(`${baseUrl}/order/${editingBudgetId}`, payload);
-                        toast.success("Presupuesto antiguo actualizado en la base de datos");
-                    } else {
-                        // 🆕 Si es una cotización grande nueva, hacemos un POST al endpoint común
-                        res = await axios.post(`${baseUrl}/order`, payload);
-                        toast.success(`Presupuesto grande guardado en la BD (${totalItemsCount} art.)`);
-                    }
+                    res = await axios.post(`${baseUrl}/order`, payload);
+                    toast.success(`Presupuesto grande guardado en la BD (${totalItemsCount} art.)`);
                     clearCart();
                     sessionStorage.removeItem("editing_budget_id");
                     setEditingBudgetId(null); // Apagamos el motor de edición
-                } else {
-                    // 👉 PRESUPUESTO RÁPIDO (<= 5 ítems): Solo preview para imprimir en papel, NO toca la BD
+
+                }
+                else {
                     try {
                         const lastRes = await axios.get(`${baseUrl}/order/last-id`);
                         lastOrderId = Number(lastRes.data?.lastId) || 0;
@@ -106,16 +92,16 @@ const Checkout = () => {
                     res = await axios.post(`${baseUrl}/order/preview`, payload);
                     toast.info(`Presupuesto rápido generado para imprimir (${totalItemsCount} art.)`);
                 }
-            } else {
-                // 💰 CASO: EL VENDEDOR ELIGIÓ VENTA REAL (SIEMPRE VA A LA BD)
+            }
+            else {
                 if (editingBudgetId) {
-                    // 🔄 Si venías de recuperar un presupuesto grande viejo, lo convertimos en venta pisando la fila vieja
+
                     res = await axios.post(`${baseUrl}/order`, payload);
                     toast.success("¡Presupuesto convertido en venta exitosamente!");
                     sessionStorage.removeItem("editing_budget_id");
                     setEditingBudgetId(null);
                 } else {
-                    // 🆕 Venta directa común de mostrador
+
                     res = await axios.post(`${baseUrl}/order`, payload);
                     toast.success("Compra realizada con éxito");
                 }
@@ -148,7 +134,7 @@ const Checkout = () => {
         setPaymentMethod(selectedMethod);
 
         // Si es TRANSFERENCIA, TARJETA o DEBITO, activa el checkbox automáticamente
-        if (selectedMethod === "TRANSFERENCIA" || selectedMethod === "TARJETA" || selectedMethod === "DEBITO") {
+        if (selectedMethod === "TRANSFERENCIA" || selectedMethod === "TARJETA" || selectedMethod === "DEBITO" || selectedMethod === "CREDITO") {
             setIsInvoice(true);
         } else {
             setIsInvoice(false); // Opcional: desmarcar si vuelve a Efectivo o vacío
@@ -231,28 +217,28 @@ const Checkout = () => {
                             <div className="grid grid-cols-2 gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => { setIsInvoice(false); setDocumentTypeSelected("TICKET"); }}
+                                    onClick={() => { setIsInvoice(false); setDocumentTypeSelected("TICKET"); setIsBudget(false); setShouldSaveBudget(false) }}
                                     className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${documentTypeSelected === "TICKET"
                                         ? "bg-cyan-600 border-cyan-600 text-white shadow-sm"
                                         : "bg-white border-gray-300 text-gray-600 hover:bg-gray-50"
                                         }`}
                                 >
-                                    🎟️ Ticket C
+                                    🎟️ TICKET C
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => { setIsInvoice(true); setDocumentTypeSelected("INVOICE"); }}
+                                    onClick={() => { setIsInvoice(true); setDocumentTypeSelected("INVOICE"); setIsBudget(false); setShouldSaveBudget(false) }}
                                     className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${documentTypeSelected === "INVOICE"
                                         ? "bg-green-600 border-green-600 text-white shadow-sm"
                                         : "bg-white border-gray-300 text-gray-600 hover:bg-gray-50"
                                         }`}
                                 >
-                                    🧾 Factura C
+                                    🧾 FACTURA C
                                 </button>
 
                                 <button
                                     type="button"
-                                    onClick={() => { setIsInvoice(true); setDocumentTypeSelected("DELIVERY_NOTE"); }}
+                                    onClick={() => { setIsInvoice(true); setDocumentTypeSelected("DELIVERY_NOTE"); setIsBudget(false); setShouldSaveBudget(false) }}
                                     className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${documentTypeSelected === "DELIVERY_NOTE"
                                         ? "bg-indigo-600 border-indigo-600 text-white shadow-sm"
                                         : "bg-white border-gray-300 text-gray-600 hover:bg-gray-50"
@@ -263,14 +249,24 @@ const Checkout = () => {
 
                                 <button
                                     type="button"
-                                    // 🌟 FIX: setDocumentTypeSelected now sets BUDGET natively
-                                    onClick={() => { setIsInvoice(false); setDocumentTypeSelected("BUDGET"); setIsBudget(prev => !prev) }}
-                                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${documentTypeSelected === "BUDGET"
-                                        ? "bg-orange-600 border-orange-600 text-white shadow-sm"
+                                    onClick={() => { setIsInvoice(false); setDocumentTypeSelected("CREDIT_NOTE"); setIsBudget(false); setShouldSaveBudget(false) }}
+                                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-all ${documentTypeSelected === "CREDIT_NOTE"
+                                        ? "bg-yellow-300  text-white shadow-sm"
                                         : "bg-white border-gray-300 text-gray-600 hover:bg-gray-50"
                                         }`}
                                 >
-                                    📝 Presupuesto
+                                    ↩️ NOTA DE CREDITO
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => { setIsInvoice(false); setDocumentTypeSelected("BUDGET"); setIsBudget(true); setShouldSaveBudget(true) }}
+                                    className={`py-2.5 px-3 self-center rounded-xl text-xs font-bold border transition-all ${documentTypeSelected === "BUDGET"
+                                        ? "bg-orange-600  text-white shadow-sm"
+                                        : "bg-white border-gray-300 text-gray-600 hover:bg-gray-50"
+                                        }`}
+                                >
+                                    📝 PRESUPUESTO
                                 </button>
                             </div>
                         </div>
@@ -279,41 +275,27 @@ const Checkout = () => {
                     {/*boton generar presupuesto */}
                     <div className="flex gap-4 items-center justify-around">
                         <button
-                            onClick={() => handleAction("budget")}
+                            onClick={() => { handleAction("BUDGET"); handlePrint(); }}
                             className="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2.5 px-6 rounded-xl transition shadow-sm"
                         >
                             Generar Presupuesto
                         </button>
                         {/*boton generar confirmar compra */}
-                        {/* 🚀 SOLUCIÓN: Un solo botón que se adapta automáticamente al mostrador */}
                         <div className="flex items-center">
                             <button
                                 onClick={() => {
-                                    // 1. Averiguamos si el usuario seleccionó presupuesto en la pantalla
                                     const isBudgetMode = documentTypeSelected === "BUDGET";
-
-                                    // 2. Guardamos la acción en el recuerdo intermedio antes de abrir el modal
                                     setPendingActionType(isBudgetMode ? "budget" : "sale");
-
-                                    // 3. Abrimos el cartel de confirmación
                                     setShowModal(true);
                                 }}
                                 disabled={loading || !paymentMethod}
                                 className={`px-6 py-3 rounded-lg font-semibold text-white transition
-            ${loading || !paymentMethod
-                                        ? "bg-gray-400 cursor-not-allowed" // Deshabilitado si no hay método de pago
-                                        : documentTypeSelected === "BUDGET"
-                                            ? "bg-orange-500 hover:bg-orange-600" // Naranja si es presupuesto
-                                            : "bg-green-500 hover:bg-green-600"  // Verde si es una venta real
-                                    }
-        `}
+                                         ${loading || !paymentMethod ? "bg-gray-400 cursor-not-allowed" // Deshabilitado si no hay método de pago
+                                        : documentTypeSelected === "BUDGET" ? "bg-orange-500 hover:bg-orange-600" : "bg-green-500 hover:bg-green-600"
+                                    }                                          
+                                        `}
                             >
-                                {loading
-                                    ? "Procesando..."
-                                    : documentTypeSelected === "BUDGET"
-                                        ? "Confirmar Presupuesto"
-                                        : "Confirmar Compra"
-                                }
+                                {loading ? "Procesando..." : documentTypeSelected === "BUDGET" ? "Confirmar Presupuesto" : "Confirmar Compra"}
                             </button>
                         </div>
 

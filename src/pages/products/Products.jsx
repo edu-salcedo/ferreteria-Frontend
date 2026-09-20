@@ -12,7 +12,7 @@ const Products = () => {
     const { addToCart } = useCart();
     const navigate = useNavigate();
     const location = useLocation();
-    const pageSize = 12;
+    const pageSize = 24;
 
     const [showModal, setShowModal] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState(null);
@@ -63,14 +63,17 @@ const Products = () => {
         <>
             <div className="grid grid-cols-12 gap-4 mt-2">
                 {/* Sidebar */}
-                <div className="col-span-2 p-2 min-h-screen">
-                    <CategoryDropdown
-                        mode="list"
-                        selected={selectedCategory}
-                        onSelect={(cat) =>
-                            updateParams({ category: cat?.id ?? null, page: 1 })
-                        }
-                    />
+                <div className="col-span-2 p-2 min-h-screen ">
+                    <div className="sticky top-5 self-start ">
+                        <CategoryDropdown
+                            mode="list"
+                            selected={selectedCategory}
+                            onSelect={(cat) =>
+                                updateParams({ category: cat?.id ?? null, page: 1 })
+                            }
+                        />
+                    </div>
+
                 </div>
 
                 {/* Productos */}

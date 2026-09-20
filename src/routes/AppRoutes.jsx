@@ -8,7 +8,7 @@ import Upload from '../pages/other/Upload';
 import ProductsAdmin from '../pages/products/ProductsAdmin';
 import Cart from '../pages/cart/Cart';
 import Checkout from '../pages/checkout/Checkout';
-import SalesDashboard from '../pages/sales/SalesDashboard';
+
 import Sales from '../pages/sales/Sales';
 import FinancialDashboard from '../pages/dashboard/FinancialDashboard';
 import ProductAnalytics from '../pages/dashboard/ProductAnalytics';
@@ -25,7 +25,6 @@ const AppRoutes = () => (
         <Route path="/upload" element={<Upload />} />
         <Route path="/carrito" element={<Cart />} />
         <Route path="/checkout" element={<Checkout />} />
-        <Route path="/dashboard" element={<SalesDashboard />} />
         <Route path="/ventas" element={<Sales />} />
         <Route path="/financialDashboard" element={<FinancialDashboard />} />
         <Route path="/dashboard/products" element={<ProductAnalytics />} />
