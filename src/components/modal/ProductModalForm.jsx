@@ -20,11 +20,7 @@ const ProductModalForm = ({ product, show, onHide, onSave, }) => {
             setDescription(product.description ?? "");
             setImg(product.img ? API_URL + product.img : "");
             setCategory({ id: product.categoryId, name: product.categoryName });
-            setVariants(
-                product.variants?.length
-                    ? product.variants
-                    : []
-            );
+            setVariants(product.variants?.length ? product.variants : []);
 
             setImageFile(null);
 
@@ -276,8 +272,8 @@ const ProductModalForm = ({ product, show, onHide, onSave, }) => {
                                     <th className="border p-2">Compra</th>
                                     <th className="border p-2"> % </th>
                                     <th className="border p-2">Venta</th>
-                                    <th className="border p-2">Stock</th>
-                                    <th className="border p-2">eliminar </th>
+                                    <th className="border p-1">Stock</th>
+                                    <th className="border p-1">quitar</th>
 
                                 </tr>
 
@@ -290,42 +286,42 @@ const ProductModalForm = ({ product, show, onHide, onSave, }) => {
 
                                         <tr key={index}>
 
-                                            <td className="border w-[40%]">
+                                            <td className="border w-[45%]">
                                                 <input
-                                                    className="w-full p-2"
+                                                    className="w-full p-1"
                                                     value={variant.measure}
                                                     onChange={e => updateVariant(index, "measure", e.target.value)}
                                                 />
                                             </td>
 
-                                            <td className="border w-[12%]">
-                                                <input
-                                                    type="number"
-                                                    className="w-full p-2"
-                                                    value={variant.purchasePrice}
-                                                    onChange={e => updateVariant(index, "purchasePrice", Number(e.target.value))}
-                                                />
-                                            </td>
                                             <td className="border w-[15%]">
                                                 <input
                                                     type="number"
-                                                    className="w-full p-2"
+                                                    className="w-full p-1"
+                                                    value={variant.purchasePrice}
+                                                    onChange={e => updateVariant(index, "purchasePrice", e.target.value === "" ? "" : Number(e.target.value))}
+                                                />
+                                            </td>
+                                            <td className="border w-[10%]">
+                                                <input
+                                                    type="number"
+                                                    className="w-full p-1"
                                                     value={variant.profitMargin}
                                                     onChange={e =>
                                                         updateVariant(index, "profitMargin", Number(e.target.value))}
                                                 />
                                             </td>
-                                            <td className="border w-[20%]">
+                                            <td className="border w-[12%]">
                                                 <input
                                                     disabled
-                                                    className="w-full bg-gray-100 p-2"
-                                                    value={Number(variant.salePrice).toFixed(2)}
+                                                    className="w-full bg-gray-100 p-1"
+                                                    value={Number(variant.salePrice)}
                                                 />
                                             </td>
-                                            <td className="border w-[8%]">
+                                            <td className="border w-[6%]">
                                                 <input
                                                     type="number"
-                                                    className="w-full p-2"
+                                                    className="w-full p-1"
                                                     value={variant.stock}
                                                     onChange={e => updateVariant(index, "stock", Number(e.target.value))}
                                                 />

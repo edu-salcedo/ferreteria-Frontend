@@ -6,9 +6,10 @@ const ExportExcel = (orders) => {
 
     orders.forEach((order) => {
 
+        console.log("Campos de la primera orden:", Object.keys(orders[0]));
+        console.log("¿Tiene items?:", orders[0].items);
         (order.items || []).forEach(
             (item) => {
-                { console.log("ehcbhe" + item); }
                 const quantity = Number(item.quantity || 0);
                 const basePrice = Number(item.purchasePrice || 0);
                 const finalPrice = Number(item.finalPrice || 0);
@@ -26,7 +27,9 @@ const ExportExcel = (orders) => {
                     "Precio Venta": finalPrice,
                     "Venta total": total,
                     "metodopago": order.paymentMethod,
-                    "venta total": order.totalAmount,
+                    "FACTURA": order.totalAmount,
+                    "TIPO": order.documentType,
+                    "N°": order.invoiceNumber
                 });
             }
         );
@@ -35,16 +38,19 @@ const ExportExcel = (orders) => {
     const worksheet = XLSX.utils.json_to_sheet(data);
 
     worksheet["!cols"] = [
-        { wch: 25 },
-        { wch: 10 },
+        { wch: 15 },
+        { wch: 5 },
         { wch: 30 },
-        { wch: 12 },
-        { wch: 15 },
-        { wch: 15 },
-        { wch: 15 },
-        { wch: 15 },
-        { wch: 15 },
-        { wch: 15 },
+        { wch: 5 },
+        { wch: 8 },
+        { wch: 8 },
+        { wch: 8 },
+        { wch: 8 },
+        { wch: 8 },
+        { wch: 8 },
+        { wch: 8 },
+        { wch: 8 },
+        { wch: 5 }
     ];
 
     const workbook = XLSX.utils.book_new();

@@ -53,8 +53,6 @@ const SalesTable = ({ orders, onUpdate, onDelete }) => {
 
         <div className="bg-white p-6 rounded-xl shadow">
 
-            {/* TÍTULO INTERNO DEL HISTORIAL */}
-
             <div className="flex items-center justify-between mb-6">
 
                 <div>

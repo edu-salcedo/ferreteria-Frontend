@@ -235,7 +235,7 @@ const SalesOperations = () => {
             alert("Error del servidor al guardar. Revisa la consola del backend.");
         }
     };
-    // ============CERRAR MODAL==============
+    // ============CERRAR MODAL=============
 
     const handleCloseModal = () => {
 

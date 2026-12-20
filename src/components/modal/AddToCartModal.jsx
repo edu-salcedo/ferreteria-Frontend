@@ -21,7 +21,7 @@ const AddToCartModal = ({ product, isOpen, onClose, onAddToCart }) => {
     const handleIncrement = (variantId, stock) => {
         setQuantities((prev) => {
             const current = prev[variantId] || 0;
-            if (current >= stock) return prev;
+            // if (current >= stock) return prev;
             return { ...prev, [variantId]: current + 1 };
         });
     };

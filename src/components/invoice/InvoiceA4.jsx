@@ -84,9 +84,7 @@ const InvoiceA4 = forwardRef(
                         <tr>
                             <th className="p-1 text-start">CANT</th>
                             <th className="p-1 text-start">DESCRIPCIÓN</th>
-                            <th className="p-1 text-start">PRECIO UNI</th>
-                            <th className="p-1 text-start">DTO%</th>
-                            <th className="p-1 text-start">PRECIO C/D</th>
+                            <th className="p-1 text-start">PRECIO UNIT</th>
                             <th className="p-1 text-start">TOTAL</th>
                         </tr>
                     </thead>
@@ -98,14 +96,9 @@ const InvoiceA4 = forwardRef(
 
                                     <td className="pl-3">{item.quantity}</td>
                                     <td className="p-1"><h3 className="font-semibold">
-                                        {item.measure?.toUpperCase() === "UNICO"
-                                            ? item.productName
-                                            : `${item.productName} - ${item.measure}`
-                                        }
+                                        {item.measure?.toUpperCase() === "UNICO" ? item.productName : `${item.productName} - ${item.measure}`}
                                     </h3></td>
                                     <td className="p-1">$ {formatPrice(item.unitPrice)}</td>
-                                    <td className="p-1">{item.discountApplied > 0 ? `${item.discountApplied}%` : "-"}</td>
-                                    <td className="p-1">{isBudget ? "$" + formatPrice(item.finalPrice) : ""}</td>
                                     <td className="p-1"> {formatPrice(item.subtotal)}</td>
                                 </tr>
                             );
